@@ -1,9 +1,10 @@
-use std::time::Instant;
+use std::{path::Path, time::Instant};
 
 use anyhow::{anyhow, bail, Result};
 use base64::{engine::general_purpose, Engine};
+use ocrs::{ImageSource, OcrEngine, OcrEngineParams, TextLine};
 use opencv::{
-    core::{min_max_loc, Mat, Point, Vector, VectorToVec},
+    core::{min_max_loc, Mat, MatTraitConst, MatTraitConstManual, Point, Vector, VectorToVec},
     imgcodecs::{
         imdecode, imencode_def, imread, IMREAD_ANYCOLOR, IMREAD_COLOR_RGB, IMREAD_GRAYSCALE,
     },
@@ -11,7 +12,7 @@ use opencv::{
         cvt_color_def, match_template, match_template_def, COLOR_BGR2GRAY, TM_CCOEFF_NORMED,
     },
 };
-struct Detector {}
+use rten::Model;
 
 /// convet .jpg encoded base64 str to OpenCV Mat(gray scale)
 fn base64_to_mat(base64_str: &str) -> Result<Mat> {
@@ -35,18 +36,30 @@ fn mat_to_base64(mat: Mat) -> Result<String> {
     }
 }
 
+struct Detector {
+    engine: OcrEngine,
+}
 impl Detector {
-    pub fn new() -> Self {
-        Detector {}
+    pub fn new() -> Result<Self> {
+        // create ocr engine
+        let detection_model_path = Path::new("./models/text-detection.rten");
+        let rec_model_path = Path::new("./models/text-recognition.rten");
+        let detection_model = Model::load_file(detection_model_path)?;
+        let rec_model = Model::load_file(rec_model_path)?;
+        let params = OcrEngineParams {
+            detection_model: Some(detection_model),
+            recognition_model: Some(rec_model),
+            ..Default::default()
+        };
+        let engine = OcrEngine::new(params)?;
+        Ok(Detector { engine })
     }
     /// check trigger of current frame
     /// use OpenCV's template match
-    /// * - current_frame: base64 str of current frame
-    /// * - trigger_image: base64 str of trigger image
+    /// * - current_frame: Mat of current frame
+    /// * - trigger_image: Mat of trigger image
 
-    pub fn check_trigger(current_frame: &str, trigger_image: &str, threshold: f64) -> Result<bool> {
-        let current_frame = base64_to_mat(current_frame)?;
-        let trigger_image = base64_to_mat(trigger_image)?;
+    pub fn check_trigger(current_frame: Mat, trigger_image: Mat, threshold: f64) -> Result<bool> {
         // apply template matching
         let mut result = Mat::default();
         let mask = Mat::default();
@@ -67,9 +80,75 @@ impl Detector {
         Ok(false)
     }
     /// get score from current frame
-    pub fn detect_score(current_frame: &str) -> i32 {
-        0
+    pub fn get_score(&self, current_frame: Mat) -> Result<i32> {
+        // preapre image
+        let size = current_frame.size()?;
+        // create ImageSource from Mat
+        let img_source = ImageSource::from_bytes(
+            current_frame.data_bytes()?,
+            (size.width as u32, size.height as u32),
+        )?;
+        // do ocr process
+        let ocr_input = self.engine.prepare_input(img_source)?;
+        let word_rects = self.engine.detect_words(&ocr_input)?;
+        let line_rects = self.engine.find_text_lines(&ocr_input, &word_rects);
+        let line_texts = self.engine.recognize_text(&ocr_input, &line_rects)?;
+        // ignore if detected lines > 1 (only accepts one line)
+        if line_texts.len() > 1 {
+            bail!("Failed to get score (too many deteced lines)");
+        }
+        // get detected string
+        if let Some(Some(text_line)) = line_texts.first() {
+            let text = text_line.to_string();
+            // then convert string to i32
+            let val = text.parse::<i32>()?;
+            return Ok(val);
+        }
+
+        bail!("Failed to get score");
     }
+    /*
+    println!("hoge");
+    let detection_model_path = Path::new("./text-detection.rten");
+    let rec_model_path = Path::new("./text-recognition.rten");
+
+    let detection_model = Model::load_file("src/text-detection.rten").unwrap();
+    let rec_model = Model::load_file("src/text-recognition.rten").unwrap();
+    let params = OcrEngineParams {
+        detection_model: Some(detection_model),
+        recognition_model: Some(rec_model),
+        ..Default::default()
+    };
+
+    let engine = OcrEngine::new(params).unwrap();
+    let image = imread("src/tc4_0.png", IMREAD_GRAYSCALE).unwrap();
+    let rect = Rect::new(7, 40, 510, 80);
+    let trimed = Mat::roi(&image, rect).unwrap().try_clone().unwrap();
+
+    let size = trimed.size().unwrap();
+    println!("{:?}", size);
+    let img_source = ImageSource::from_bytes(
+        trimed.data_bytes().unwrap(),
+        (size.width as u32, size.height as u32),
+    )
+    .unwrap();
+
+    let time = Instant::now();
+    let ocr_input = engine.prepare_input(img_source).unwrap();
+    let word_rects = engine.detect_words(&ocr_input).unwrap();
+
+    let line_rects = engine.find_text_lines(&ocr_input, &word_rects);
+    let line_texts = engine.recognize_text(&ocr_input, &line_rects).unwrap();
+
+    for line in line_texts
+        .iter()
+        .flatten()
+        .filter(|l| l.to_string().len() > 1)
+    {
+        println!("{}", line);
+    }
+    println!("time cost : {:?}", time.elapsed());
+    */
 }
 #[cfg(test)]
 #[test]
@@ -88,89 +167,18 @@ fn test_matching() {
 
     let image = imread(image_path, IMREAD_COLOR_RGB).unwrap();
     let target = imread(target_path, IMREAD_COLOR_RGB).unwrap();
-    println!("read image {:?}", image);
 
-    let image_string = mat_to_base64(image).unwrap();
-    let target_string = mat_to_base64(target).unwrap();
-
-    let res = Detector::check_trigger(image_string.as_str(), target_string.as_str(), 0.95).unwrap();
+    let res = Detector::check_trigger(image, target, 0.95).unwrap();
     assert!(res);
 
     // Detector::check_trigger(current_frame, trigger_image)
 }
-/*
-// convert frame to grayscale
-        let mut grayed_frame = Mat::default();
-        cvt_color_def(&frame, &mut grayed_frame, COLOR_BGR2GRAY).unwrap();
 
-        // apply template matching
-        let mut result = Mat::default();
-        let mut time = Instant::now();
-        let mut mask = Mat::default();
-        let hoge = match_template(
-            &grayed_frame,
-            &target_img,
-            &mut result,
-            TM_CCOEFF_NORMED,
-            &target_img,
-        );
-        let mask = Mat::default();
-
-        // get maching result
-        let mut min = 0.0;
-        let mut max = 0.0;
-        let mut min_pointer = Point::default();
-        let mut max_pointer = Point::default();
-        min_max_loc(
-            &result,
-            Some(&mut min),
-            Some(&mut max),
-            Some(&mut min_pointer),
-            Some(&mut max_pointer),
-            &mask,
-        )
-
-
--    /// get frame from current stream, then return image as base64 string
--    pub fn get_frame_as_base64(&mut self) -> String {
--        let mut current_frame = Mat::default();
--        if self.cam.read(&mut current_frame).is_ok() {
--            let mut buf = Vector::<u8>::default();
--            let params = Vector::<i32>::default();
--            // encode as jpg, then, convert the image to base64 string
--            if imencode(".jpg", &current_frame, &mut buf, &params).is_ok() {
--                let buf_vec = buf.to_vec();
--                let res = general_purpose::STANDARD.encode(&buf_vec);
--                return res;
--            }
--        }
--        String::default()
--    }
--}
-
-
-// read video frame
-let mut frame = Mat::default();
-let frame = imread("test1.png", 0).unwrap();
-
-let start = Instant::now();
-// convert frame to base64 string
-// first, convert current Mat frame to jpg image, it sotres in memory buffer
-let mut buf = Vector::<u8>::default();
-let mut params = Vector::<i32>::default();
-let encode = Instant::now();
-let hoge = imencode(".jpg", &frame, &mut buf, &params).unwrap();
-println!("encode : {:?}", encode.elapsed());
-let mut buf_vec = buf.to_vec();
-let convet = Instant::now();
-let res = general_purpose::STANDARD.encode(&buf_vec);
-println!("convert : {:?}", convet.elapsed());
-// println!("{:?}", res);
-println!("res : {:?}", start.elapsed());
-
-// convert string to Mat
-let image_vec = general_purpose::STANDARD.decode(&res).unwrap();
-let image_mat = Mat::from_bytes::<u8>(&image_vec).unwrap();
-
-let image = imdecode(&image_mat, IMREAD_GRAYSCALE).unwrap();
-*/
+#[test]
+fn test_get_score() {
+    let detector = Detector::new().unwrap();
+    let image = imread("sample_data/score_553_680.png", IMREAD_GRAYSCALE).unwrap();
+    let score = detector.get_score(image).unwrap();
+    println!("{:?}", score);
+    assert_eq!(score, 553_680);
+}
