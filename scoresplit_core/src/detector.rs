@@ -15,7 +15,7 @@ use opencv::{
 use rten::Model;
 
 /// convet .jpg encoded base64 str to OpenCV Mat(gray scale)
-fn base64_to_mat(base64_str: &str) -> Result<Mat> {
+pub fn base64_to_mat(base64_str: &str) -> Result<Mat> {
     let image_vec = general_purpose::STANDARD.decode(base64_str)?;
     let image_mat = Mat::from_bytes::<u8>(&image_vec)?;
     let image = imdecode(&image_mat, IMREAD_GRAYSCALE)?;
@@ -23,7 +23,7 @@ fn base64_to_mat(base64_str: &str) -> Result<Mat> {
 }
 
 /// convert Mat to base64 str
-fn mat_to_base64(mat: Mat) -> Result<String> {
+pub fn mat_to_base64(mat: Mat) -> Result<String> {
     let mut buf = Vector::<u8>::default();
     // encode to .jpg image
     if imencode_def(".jpg", &mat, &mut buf)? {
@@ -36,7 +36,7 @@ fn mat_to_base64(mat: Mat) -> Result<String> {
     }
 }
 
-struct Detector {
+pub struct Detector {
     engine: OcrEngine,
 }
 impl Detector {
@@ -58,7 +58,6 @@ impl Detector {
     /// use OpenCV's template match
     /// * - current_frame: Mat of current frame
     /// * - trigger_image: Mat of trigger image
-
     pub fn check_trigger(current_frame: Mat, trigger_image: Mat, threshold: f64) -> Result<bool> {
         // apply template matching
         let mut result = Mat::default();
@@ -107,78 +106,41 @@ impl Detector {
 
         bail!("Failed to get score");
     }
-    /*
-    println!("hoge");
-    let detection_model_path = Path::new("./text-detection.rten");
-    let rec_model_path = Path::new("./text-recognition.rten");
-
-    let detection_model = Model::load_file("src/text-detection.rten").unwrap();
-    let rec_model = Model::load_file("src/text-recognition.rten").unwrap();
-    let params = OcrEngineParams {
-        detection_model: Some(detection_model),
-        recognition_model: Some(rec_model),
-        ..Default::default()
-    };
-
-    let engine = OcrEngine::new(params).unwrap();
-    let image = imread("src/tc4_0.png", IMREAD_GRAYSCALE).unwrap();
-    let rect = Rect::new(7, 40, 510, 80);
-    let trimed = Mat::roi(&image, rect).unwrap().try_clone().unwrap();
-
-    let size = trimed.size().unwrap();
-    println!("{:?}", size);
-    let img_source = ImageSource::from_bytes(
-        trimed.data_bytes().unwrap(),
-        (size.width as u32, size.height as u32),
-    )
-    .unwrap();
-
-    let time = Instant::now();
-    let ocr_input = engine.prepare_input(img_source).unwrap();
-    let word_rects = engine.detect_words(&ocr_input).unwrap();
-
-    let line_rects = engine.find_text_lines(&ocr_input, &word_rects);
-    let line_texts = engine.recognize_text(&ocr_input, &line_rects).unwrap();
-
-    for line in line_texts
-        .iter()
-        .flatten()
-        .filter(|l| l.to_string().len() > 1)
-    {
-        println!("{}", line);
-    }
-    println!("time cost : {:?}", time.elapsed());
-    */
 }
 #[cfg(test)]
-#[test]
-fn test_convert() {
+mod detector_tests {
+
+    use crate::detector::Detector;
     use opencv::imgcodecs::imread;
+    use opencv::imgcodecs::IMREAD_COLOR_RGB;
+    use opencv::imgcodecs::IMREAD_GRAYSCALE;
+    #[test]
+    fn test_convert() {
+        let path = "sample_data/whole.png";
+        let image = imread(path, 0);
+        assert!(image.is_ok());
+    }
 
-    let path = "sample_data/whole.png";
-    let image = imread(path, 0);
-    assert!(image.is_ok());
-}
+    #[test]
+    fn test_matching() {
+        let image_path = "sample_data/whole.png";
+        let target_path = "sample_data/target.png";
 
-#[test]
-fn test_matching() {
-    let image_path = "sample_data/whole.png";
-    let target_path = "sample_data/target.png";
+        let image = imread(image_path, IMREAD_COLOR_RGB).unwrap();
+        let target = imread(target_path, IMREAD_COLOR_RGB).unwrap();
 
-    let image = imread(image_path, IMREAD_COLOR_RGB).unwrap();
-    let target = imread(target_path, IMREAD_COLOR_RGB).unwrap();
+        let res = Detector::check_trigger(image, target, 0.95).unwrap();
+        assert!(res);
 
-    let res = Detector::check_trigger(image, target, 0.95).unwrap();
-    assert!(res);
+        // Detector::check_trigger(current_frame, trigger_image)
+    }
 
-    // Detector::check_trigger(current_frame, trigger_image)
-}
-
-#[test]
-fn test_get_score() {
-    let detector = Detector::new().unwrap();
-    let image = imread("sample_data/score_553_680.png", IMREAD_GRAYSCALE).unwrap();
-    let score = detector.get_score(image).unwrap();
-    println!("{:?}", score);
-    assert_eq!(score, 553_680);
+    #[test]
+    fn test_get_score() {
+        let detector = Detector::new().unwrap();
+        let image = imread("sample_data/score_553_680.png", IMREAD_GRAYSCALE).unwrap();
+        let score = detector.get_score(image).unwrap();
+        println!("{:?}", score);
+        assert_eq!(score, 553_680);
+    }
 }
