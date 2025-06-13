@@ -72,6 +72,7 @@ impl Detector {
         let mut res = 0.0;
 
         min_max_loc(&result, None, Some(&mut res), None, None, &mask)?;
+        println!("{:?}", res);
         if res > threshold {
             return Ok(true);
         }
@@ -111,36 +112,35 @@ impl Detector {
 mod detector_tests {
 
     use crate::detector::Detector;
+    use opencv::core::MatTraitConst;
     use opencv::imgcodecs::imread;
     use opencv::imgcodecs::IMREAD_COLOR_RGB;
     use opencv::imgcodecs::IMREAD_GRAYSCALE;
     #[test]
     fn test_convert() {
-        let path = "sample_data/whole.png";
+        let path = "sample_imgs/whole.jpg";
         let image = imread(path, 0);
         assert!(image.is_ok());
     }
 
     #[test]
     fn test_matching() {
-        let image_path = "sample_data/whole.png";
-        let target_path = "sample_data/target.png";
+        let image_path = "sample_imgs/whole.jpg";
+        let target_path = "sample_imgs/target.jpg";
 
         let image = imread(image_path, IMREAD_COLOR_RGB).unwrap();
         let target = imread(target_path, IMREAD_COLOR_RGB).unwrap();
 
-        let res = Detector::check_trigger(image, target, 0.95).unwrap();
+        let res = Detector::check_trigger(image, target, 0.99).unwrap();
         assert!(res);
-
-        // Detector::check_trigger(current_frame, trigger_image)
     }
 
     #[test]
     fn test_get_score() {
         let detector = Detector::new().unwrap();
-        let image = imread("sample_data/score_553_680.png", IMREAD_GRAYSCALE).unwrap();
+        let image = imread("sample_imgs/score_486780.jpg", IMREAD_GRAYSCALE).unwrap();
         let score = detector.get_score(image).unwrap();
         println!("{:?}", score);
-        assert_eq!(score, 553_680);
+        assert_eq!(score, 486_780);
     }
 }

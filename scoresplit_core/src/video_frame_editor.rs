@@ -35,7 +35,7 @@ mod video_frame_editor_tests {
     fn test_trim() {
         let window = "window";
         highgui::named_window(window, 1).unwrap();
-        let path = "sample_data/whole.png";
+        let path = "sample_imgs/whole.jpg";
         let image = imread(path, IMREAD_GRAYSCALE).unwrap();
         let loc = Location::new(10.0, 10.0, 50.0, 50.0).unwrap();
         let trimmed = trim(image, loc).unwrap();

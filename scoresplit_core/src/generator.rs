@@ -33,3 +33,9 @@ impl Generator {
     /// export current .ssplt file
     pub fn save() {}
 }
+
+#[cfg(test)]
+mod generator_tests {
+    #[test]
+    fn test_gen() {}
+}
