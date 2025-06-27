@@ -24,7 +24,8 @@ fn hoge() {
     }
     let target_path = "sample_imgs/target_small.jpg";
     let target = imread(target_path, IMREAD_GRAYSCALE).unwrap();
-    let detector = Detector::new().unwrap();
+    let detector =
+        Detector::new("models/text-detection.rten", "models/text-recognition.rten").unwrap();
     loop {
         // get frame and check if can it causes trigger
         let mut frame = Mat::default();

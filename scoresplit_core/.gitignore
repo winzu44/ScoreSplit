@@ -1,3 +1,4 @@
 /target
 /sample_data
-*.lock
+Cargo.lock
+*.ssplt
