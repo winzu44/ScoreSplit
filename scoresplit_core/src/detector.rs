@@ -14,28 +14,6 @@ use opencv::{
 };
 use rten::Model;
 
-/// convet .jpg encoded base64 str to OpenCV Mat(gray scale)
-pub fn base64_to_mat(base64_str: &str) -> Result<Mat> {
-    let image_vec = general_purpose::STANDARD.decode(base64_str)?;
-    let image_mat = Mat::from_bytes::<u8>(&image_vec)?;
-    let image = imdecode(&image_mat, IMREAD_GRAYSCALE)?;
-    Ok(image)
-}
-
-/// convert Mat to base64 str
-pub fn mat_to_base64(mat: Mat) -> Result<String> {
-    let mut buf = Vector::<u8>::default();
-    // encode to .jpg image
-    if imencode_def(".jpg", &mat, &mut buf)? {
-        // convert .jpg image to base64 string
-        let buf_vec = buf.to_vec();
-        let res = general_purpose::STANDARD.encode(&buf_vec);
-        Ok(res)
-    } else {
-        bail!("Failed to convert Mat to base64");
-    }
-}
-
 pub struct Detector {
     engine: OcrEngine,
 }
@@ -95,7 +73,13 @@ impl Detector {
         let line_texts = self.engine.recognize_text(&ocr_input, &line_rects)?;
         // ignore if detected lines > 1 (only accepts one line)
         if line_texts.len() > 1 {
-            bail!("Failed to get score (too many deteced lines)");
+            let texts: Vec<String> = line_texts
+                .iter()
+                .filter(|val| val.is_some())
+                .map(|val| val.clone().unwrap().to_string())
+                .collect();
+
+            bail!("Failed to get score(too many deteced lines) : {:?}", texts);
         }
         // get detected string
         if let Some(Some(text_line)) = line_texts.first() {

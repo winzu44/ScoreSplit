@@ -6,7 +6,7 @@ use serde_json;
 use std::{fs::File, io::Write};
 
 #[derive(Deserialize, Serialize, Debug)]
-struct Split {
+pub struct Split {
     trigger_image: String,
     trigger_location: Location,
     score_location: Location,
@@ -14,7 +14,7 @@ struct Split {
 
 /// manager of .ssplt file
 #[derive(Deserialize, Serialize, Debug)]
-struct Splits {
+pub struct Splits {
     splits: Vec<Split>,
 }
 
@@ -24,6 +24,9 @@ impl Splits {
         Splits { splits: vec![] }
     }
     /// add new split to current splites
+    /// * - trigger_image(&str) : base64 encoded trigger image
+    /// * - trigger_location(Location) : location of trigger image
+    /// * - score_location(Location) : location of score
     pub fn add_split(
         &mut self,
         trigger_image: &str,

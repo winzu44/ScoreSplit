@@ -2,7 +2,7 @@ use anyhow::{bail, Result};
 use serde::{Deserialize, Serialize};
 use serde_json;
 /// Location of video frame
-#[derive(Deserialize, Serialize, Debug)]
+#[derive(Deserialize, Serialize, Debug, Clone, Copy)]
 pub struct Location {
     /// location of left corner x (%) (0.0 ~ 100.0)
     pub x: f64,
