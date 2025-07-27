@@ -3,25 +3,44 @@ use crate::location::Location;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use serde_json;
-use std::{fs::File, io::Write};
+use std::{
+    fs::{self, File},
+    io::Write,
+    ops::{Deref, DerefMut},
+};
 
-#[derive(Deserialize, Serialize, Debug)]
+#[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct Split {
-    trigger_image: String,
-    trigger_location: Location,
-    score_location: Location,
+    pub trigger_image: String,
+    pub trigger_location: Location,
+    pub score_location: Location,
 }
 
 /// manager of .ssplt file
-#[derive(Deserialize, Serialize, Debug)]
-pub struct Splits {
-    splits: Vec<Split>,
+// #[derive(Deserialize, Serialize, Debug)]
+// pub struct Splits {
+//     pub splits: Vec<Split>,
+// }
+
+#[derive(Deserialize, Serialize, Debug, Clone)]
+pub struct Splits(pub Vec<Split>);
+impl Deref for Splits {
+    type Target = Vec<Split>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl DerefMut for Splits {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
 }
 
 impl Splits {
     /// create new .ssplt generator
     pub fn new() -> Self {
-        Splits { splits: vec![] }
+        Self(vec![])
     }
     /// add new split to current splites
     /// * - trigger_image(&str) : base64 encoded trigger image
@@ -39,10 +58,10 @@ impl Splits {
             trigger_location,
             score_location,
         };
-        self.splits.push(split);
+        self.push(split);
     }
     /// export current .ssplt file
-    /// * - file_name(&str) :.ssplt file path
+    /// * - file_path(&str) : .ssplt file path
     pub fn save(&mut self, file_path: &str) -> Result<()> {
         // create file
         let mut file = File::create(file_path)?;
@@ -50,6 +69,15 @@ impl Splits {
         // convert struct to json string,then push it to created file
         file.write_all(json_str.as_bytes())?;
         Ok(())
+    }
+
+    /// loads .ssplt file and convert the file to Splits struct
+    /// * - file_path(&str) : .ssplt file path
+    pub fn load(file_path: &str) -> Result<Self> {
+        // load ssplt file
+        let res = fs::read_to_string(file_path)?;
+        let splits: Splits = serde_json::from_str(res.as_str())?;
+        Ok(splits)
     }
 }
 
@@ -69,7 +97,7 @@ mod generator_tests {
             gen.add_split(image.as_str(), trigger_loc, score_loc);
         }
 
-        for i in &gen.splits {
+        for i in &*gen {
             println!("{:?}", i);
         }
         let j = serde_json::to_string(&gen).unwrap();
@@ -86,7 +114,7 @@ mod generator_tests {
             let score_loc = Location::new(val, val, val, val).unwrap();
             gen.add_split(image.as_str(), trigger_loc, score_loc);
         }
-        for i in &gen.splits {
+        for i in &*gen {
             println!("{:?}", i);
         }
         gen.save("test.ssplt").unwrap();
