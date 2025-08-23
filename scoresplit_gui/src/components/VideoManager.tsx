@@ -19,8 +19,24 @@ const VideoManager = () => {
             <Slider.Thumbs />
           </Slider.Control>
         </Slider.Root>
-        <Button colorPalette={"cyan"} onClick={() => invoke('test_command')}>
-          call rust
+        <Button colorPalette={"cyan"} onClick={() => invoke('open_video')
+          .then(() => console.log("ok"))
+          .catch(() => console.log("err"))}>
+          Open video
+        </Button>
+        <Button colorPalette={"cyan"} onClick={() => invoke('seek_video', { seekPos: 50.0 })
+          .then(() => console.log("ok"))
+          .catch(() => console.log("err"))}>
+          Seek video
+        </Button>
+        <Button colorPalette={"cyan"} onClick={() => invoke('get_frame')
+          .then((frame) => {
+            const base64_str = "data:image/png;base64," + frame
+            setImage(base64_str)
+            console.log(frame)
+          })
+          .catch(() => console.log("err"))}>
+          Get frame
         </Button>
       </VStack>
     </Provider >

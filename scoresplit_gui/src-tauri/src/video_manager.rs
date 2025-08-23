@@ -29,6 +29,10 @@ impl VideoManager {
     /// * - file_path(&str) : path of video file
     pub fn new(file_path: &str) -> Result<Self> {
         let cap = VideoCapture::from_file(file_path, CAP_ANY)?;
+        // check cap is readable
+        if let Ok(false) = cap.is_opened() {
+            bail!("Couldn't open file");
+        }
         let max_frame_count = cap.get(CAP_PROP_FRAME_COUNT)?;
         let cap = Arc::new(Mutex::new(cap));
         // get max frame count
@@ -40,14 +44,14 @@ impl VideoManager {
     }
 
     /// seek video
-    /// * - seek_time(f64) : seek position (0.0 ~ 100.0)
-    pub fn seek(&mut self, seek_time: f64) -> Result<()> {
+    /// * - seek_pos(f64) : seek position (0.0 ~ 100.0)
+    pub fn seek(&mut self, seek_pos: f64) -> Result<()> {
         // check range of seek_time is correct
-        if !is_in_range(seek_time) {
+        if !is_in_range(seek_pos) {
             bail!("Invalid seek time");
         }
         // convert percentage to frame count
-        let frame_pos = self.max_frame_count * (seek_time / 100.0);
+        let frame_pos = self.max_frame_count * (seek_pos / 100.0);
         if let Ok(mut cap) = self.cap.lock() {
             cap.set(CAP_PROP_POS_FRAMES, frame_pos)?;
         }
@@ -67,17 +71,44 @@ impl VideoManager {
     }
 }
 
+/// open video selected by filedialog, then create VideoManager
 #[tauri::command]
-pub async fn test_command(app_handle: AppHandle) {
+pub async fn open_video(app_handle: AppHandle) -> Result<(), String> {
     println!("called from frontend");
     // open file dialog, then create and manager VideoManager object
     if let Some(file) = app_handle.dialog().file().blocking_pick_file() {
-        if let Ok(video_manager) = VideoManager::new(&file.to_string()) {
-            app_handle.manage(video_manager);
-        }
+        let video_manager = VideoManager::new(&file.to_string()).map_err(|err| err.to_string())?;
+        app_handle.manage(Mutex::new(video_manager));
     }
 
-    let data = app_handle.state::<VideoManager>();
+    Ok(())
+}
+
+/// seek current video
+/// * - seek_pos : position of video seeking, positoin must be 0.0 ~ 100.0[%]
+#[tauri::command]
+pub fn seek_video(app_handle: AppHandle, seek_pos: f64) -> Result<(), String> {
+    // get current VideoManager
+    let state = app_handle.state::<Mutex<VideoManager>>();
+    if let Ok(mut video_manager) = state.lock() {
+        video_manager
+            .seek(seek_pos)
+            .map_err(|err| err.to_string())?;
+    }
+    Ok(())
+}
+
+/// get current frame as baes64 string
+#[tauri::command]
+pub fn get_frame(app_handle: AppHandle) -> Result<String, String> {
+    let state = app_handle.state::<Mutex<VideoManager>>();
+    let mut res = String::new();
+    if let Ok(mut video_manager) = state.lock() {
+        res = video_manager
+            .get_current_frame()
+            .map_err(|err| err.to_string())?;
+    }
+    Ok(res)
 }
 
 #[cfg(test)]
