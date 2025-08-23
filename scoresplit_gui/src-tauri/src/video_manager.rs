@@ -24,12 +24,6 @@ fn is_in_range(val: f64) -> bool {
     (0.0..=100.0).contains(&val)
 }
 
-fn hoge(mat: Mat) {
-    let mut buf = Vector::<u8>::default();
-    // encode to .jpg image
-    imencode_def(".jpg", &mat, &mut buf).unwrap();
-}
-
 impl VideoManager {
     /// create new VideoManager object from file path
     /// * - file_path(&str) : path of video file
@@ -76,8 +70,12 @@ impl VideoManager {
 #[tauri::command]
 pub async fn test_command(app_handle: AppHandle) {
     println!("called from frontend");
-    if let Some(file) = app_handle.dialog().file().blocking_pick_file() {}
-    // VideoCapture::from_file(, api_preference)
+    // open file dialog, then create and manager VideoManager object
+    if let Some(file) = app_handle.dialog().file().blocking_pick_file() {
+        if let Ok(video_manager) = VideoManager::new(&file.to_string()) {
+            app_handle.manage(video_manager);
+        }
+    }
 
     let data = app_handle.state::<VideoManager>();
 }
@@ -91,7 +89,7 @@ mod video_manager_tests {
             "/home/winzu44/Documents/ScoreSplit/scoresplit_core/sample_imgs/sequence/tc4_test.mp4",
         )
         .unwrap();
-        mgr.seek(50.0).unwrap();
+        mgr.seek(25.0).unwrap();
         let val = mgr.get_current_frame().unwrap();
         println!("{val}");
     }
