@@ -88,6 +88,7 @@ pub async fn open_video(app_handle: AppHandle) -> Result<(), String> {
 /// * - seek_pos : position of video seeking, positoin must be 0.0 ~ 100.0[%]
 #[tauri::command]
 pub fn seek_video(app_handle: AppHandle, seek_pos: f64) -> Result<(), String> {
+    println!("seek to {:?}", seek_pos);
     // get current VideoManager
     let state = app_handle.state::<Mutex<VideoManager>>();
     if let Ok(mut video_manager) = state.lock() {

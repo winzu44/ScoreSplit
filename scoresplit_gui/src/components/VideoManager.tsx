@@ -1,17 +1,24 @@
 import { Button } from "@chakra-ui/react"
 import { useEffect, useRef, useState } from "react";
 import { Provider } from "./ui/provider";
-import { Slider } from "@chakra-ui/react";
+import { Slider, useSlider } from "@chakra-ui/react";
 import { VStack } from "@chakra-ui/react";
 import { invoke } from "@tauri-apps/api/core";
 
 const VideoManager = () => {
-  const [image, setImage] = useState("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAADMElEQVR4nOzVwQnAIBQFQYXff81RUkQCOyDj1YOPnbXWPmeTRef+/3O/OyBjzh3CD95BfqICMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMO0TAAD//2Anhf4QtqobAAAAAElFTkSuQmCC")
+  const [image, setImage] = useState("")
+  const [seekpos, setSeekpos] = useState([0.0])
   return (
     <Provider>
       <VStack>
         <img src={image} width={"320px"} />
-        <Slider.Root width="200px" >
+        {seekpos}
+        <Slider.Root
+          width={"200px"}
+          step={0.01}
+          value={seekpos}
+          onValueChange={(e) => setSeekpos(e.value)}
+        >
           <Slider.Control>
             <Slider.Track>
               <Slider.Range />
@@ -24,7 +31,7 @@ const VideoManager = () => {
           .catch(() => console.log("err"))}>
           Open video
         </Button>
-        <Button colorPalette={"cyan"} onClick={() => invoke('seek_video', { seekPos: 50.0 })
+        <Button colorPalette={"cyan"} onClick={() => invoke('seek_video', { seekPos: seekpos[0] })
           .then(() => console.log("ok"))
           .catch(() => console.log("err"))}>
           Seek video
@@ -33,7 +40,6 @@ const VideoManager = () => {
           .then((frame) => {
             const base64_str = "data:image/png;base64," + frame
             setImage(base64_str)
-            console.log(frame)
           })
           .catch(() => console.log("err"))}>
           Get frame
