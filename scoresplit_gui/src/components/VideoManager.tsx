@@ -8,15 +8,22 @@ import { invoke } from "@tauri-apps/api/core";
 import { ReactCrop, type Crop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 
+const IMAGE_WIDTH = 1280;
+const IMAGE_HEIGHT = 720;
+
 const VideoManager = () => {
   const [crop, setCrop] = useState<Crop>();
   const [image, setImage] = useState("");
   const [seekpos, setSeekpos] = useState([0.0]);
+
+  useEffect(() => {
+    console.log(crop);
+  }, [crop]);
   return (
     <Provider>
       <VStack>
         <ReactCrop crop={crop} onChange={(c) => setCrop(c)}>
-          <img src={image} width={"1280px"} />
+          <img src={image} width={IMAGE_WIDTH} height={IMAGE_HEIGHT} />
         </ReactCrop>
         {seekpos}
         <Slider.Root
@@ -59,6 +66,23 @@ const VideoManager = () => {
               .then((frame) => {
                 const base64_str = "data:image/png;base64," + frame;
                 setImage(base64_str);
+              })
+              .catch(() => console.log("err"))
+          }
+        >
+          Get frame
+        </Button>
+        <Button
+          colorPalette={"cyan"}
+          onClick={() =>
+            invoke("crop_frame", {
+              x: crop.x / (IMAGE_WIDTH / 100.0),
+              y: crop.y / (IMAGE_HEIGHT / 100.0),
+              width: crop.width / (IMAGE_WIDTH / 100.0),
+              height: crop.height / (IMAGE_HEIGHT / 100.0),
+            })
+              .then((frame) => {
+                console.log(frame);
               })
               .catch(() => console.log("err"))
           }
