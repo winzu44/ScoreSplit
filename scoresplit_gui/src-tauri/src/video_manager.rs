@@ -62,7 +62,11 @@ impl VideoManager {
         // get current frame as Mat
         if let Ok(mut cap) = self.cap.lock() {
             let mut frame = Mat::default();
+            // get current frame position before read
+            let pos = cap.get(CAP_PROP_POS_FRAMES)?;
             cap.read(&mut frame)?;
+            // then, set frame pos
+            cap.set(CAP_PROP_POS_FRAMES, pos)?;
             // convert mat to base64 string
             let frame_str = mat_to_base64(frame)?;
             return Ok(frame_str);

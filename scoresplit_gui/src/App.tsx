@@ -26,10 +26,6 @@ function App() {
     <main className="container">
       <Provider>
         <Stack>
-
-          <Button colorPalette={"cyan"} onClick={() => invoke('test_command')}>
-            call rust
-          </Button>
           <VideoManager />
         </Stack>
 
