@@ -18,8 +18,10 @@ pub struct Detector {
     engine: OcrEngine,
 }
 impl Detector {
-    pub fn new(detection_model_path: &str, rec_model_path: &str) -> Result<Self> {
+    pub fn new() -> Result<Self> {
         // create ocr engine
+        let detection_model_path = "models/text-detection.rten";
+        let rec_model_path = "models/text-recognition.rten";
         let detection_model_path = Path::new(detection_model_path);
         let rec_model_path = Path::new(rec_model_path);
         let detection_model = Model::load_file(detection_model_path)?;
@@ -120,8 +122,7 @@ mod detector_tests {
 
     #[test]
     fn test_get_score() {
-        let detector =
-            Detector::new("models/text-detection.rten", "models/text-recognition.rten").unwrap();
+        let detector = Detector::new().unwrap();
         let image = imread("sample_imgs/score_486780.jpg", IMREAD_GRAYSCALE).unwrap();
         let score = detector.get_score(image).unwrap();
         println!("{:?}", score);
