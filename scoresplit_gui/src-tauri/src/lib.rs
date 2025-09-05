@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
 mod video_manager;
-use video_manager::{crop_frame, get_frame, open_video, seek_video};
+use video_manager::{crop_frame, detect_score, get_frame, open_video, seek_video};
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -11,7 +11,11 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
-            open_video, seek_video, get_frame, crop_frame
+            open_video,
+            seek_video,
+            get_frame,
+            crop_frame,
+            detect_score
         ])
         .setup(|app| Ok(()))
         .run(tauri::generate_context!())

@@ -8,10 +8,12 @@ use opencv::videoio::VideoCaptureTraitConst;
 use opencv::videoio::CAP_ANY;
 use opencv::videoio::CAP_PROP_FRAME_COUNT;
 use opencv::videoio::CAP_PROP_POS_FRAMES;
+use scoresplit_core::detector::Detector;
 use scoresplit_core::location::Location;
 use scoresplit_core::video_frame_editor::mat_to_base64;
 use scoresplit_core::video_frame_editor::*;
 use std::sync::{Arc, Mutex};
+use std::time;
 use tauri::AppHandle;
 use tauri::{Builder, Manager};
 use tauri_plugin_dialog::DialogExt;
@@ -20,6 +22,8 @@ pub struct VideoManager {
     pub cap: Arc<Mutex<VideoCapture>>,
     pub max_frame_count: f64,
     pub current_frame: Mat,
+    pub current_cropped_frame: Mat,
+    pub detector: Detector,
 }
 
 /// check value is in (0 <= x <= 1)
@@ -39,11 +43,16 @@ impl VideoManager {
         let max_frame_count = cap.get(CAP_PROP_FRAME_COUNT)?;
         let cap = Arc::new(Mutex::new(cap));
         let current_frame = Mat::default();
+        let current_cropped_frame = Mat::default();
+        // create score detector
+        let detector = Detector::new()?;
         // get max frame count
         let mgr = VideoManager {
             cap,
             max_frame_count,
             current_frame,
+            current_cropped_frame,
+            detector,
         };
         Ok(mgr)
     }
@@ -85,8 +94,17 @@ impl VideoManager {
     pub fn crop_frame(&mut self, x: f64, y: f64, width: f64, height: f64) -> Result<String> {
         let loc = Location::new(x, y, width, height)?;
         let cropped_frame = trim(self.current_frame.clone(), loc)?;
+        self.current_cropped_frame = cropped_frame.clone();
         let cropped_frame_str = mat_to_base64(cropped_frame)?;
         Ok(cropped_frame_str)
+    }
+
+    /// get score from current cropped frame
+    pub fn detect_score(&mut self) -> Result<i32> {
+        let score = self
+            .detector
+            .get_score(self.current_cropped_frame.clone())?;
+        Ok(score)
     }
 }
 
@@ -145,6 +163,18 @@ pub fn crop_frame(
     if let Ok(mut video_manager) = state.lock() {
         res = video_manager
             .crop_frame(x, y, width, height)
+            .map_err(|err| err.to_string())?;
+    }
+    Ok(res)
+}
+/// detect score from current cropped frame
+#[tauri::command]
+pub fn detect_score(app_handle: AppHandle) -> Result<i32, String> {
+    let state = app_handle.state::<Mutex<VideoManager>>();
+    let mut res = 0;
+    if let Ok(mut video_manager) = state.lock() {
+        res = video_manager
+            .detect_score()
             .map_err(|err| err.to_string())?;
     }
     Ok(res)

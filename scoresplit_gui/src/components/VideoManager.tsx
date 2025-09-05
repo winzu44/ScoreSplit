@@ -144,6 +144,18 @@ const VideoManager = () => {
           >
             Crop frame
           </Button>
+          <Button
+            colorPalette={"cyan"}
+            onClick={() =>
+              invoke("detect_score")
+                .then((score) => {
+                  console.log(score);
+                })
+                .catch(() => console.log("err on detecting score"))
+            }
+          >
+            Detect
+          </Button>
         </VStack>
       </HStack>
     </Provider>
