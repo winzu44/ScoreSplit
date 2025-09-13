@@ -3,6 +3,7 @@ use crate::location::Location;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use serde_json;
+use std::collections::hash_map::HashMap;
 use std::{
     fs::{self, File},
     io::Write,
@@ -11,6 +12,8 @@ use std::{
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct Split {
+    pub name: String,
+    pub personal_best_score: u64,
     pub trigger_image: String,
     pub trigger_location: Location,
     pub score_location: Location,
@@ -23,49 +26,52 @@ pub struct Split {
 // }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
-pub struct Splits(pub Vec<Split>);
-impl Deref for Splits {
-    type Target = Vec<Split>;
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl DerefMut for Splits {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
-    }
+pub struct Splits {
+    pub current_splits: HashMap<usize, Split>,
 }
 
 impl Splits {
     /// create new .ssplt generator
     pub fn new() -> Self {
-        Self(vec![])
+        let current_splits = HashMap::new();
+        Self { current_splits }
     }
     /// add new split to current splites
+    /// * - name(&str) : name of split (e.g. stage 1)
     /// * - trigger_image(&str) : base64 encoded trigger image
     /// * - trigger_location(Location) : location of trigger image
     /// * - score_location(Location) : location of score
     pub fn add_split(
         &mut self,
+        name: &str,
         trigger_image: &str,
         trigger_location: Location,
         score_location: Location,
     ) {
+        let name = name.to_string();
+        let personal_best_score = 0;
+
         let trigger_image = trigger_image.to_string();
         let split = Split {
+            name,
+            personal_best_score,
             trigger_image,
             trigger_location,
             score_location,
         };
-        self.push(split);
+        // get count of split, then set key of hashmap
+        let split_index = self.current_splits.len();
+        self.current_splits.insert(split_index, split);
     }
     /// export current .ssplt file
     /// * - file_path(&str) : .ssplt file path
     pub fn save(&mut self, file_path: &str) -> Result<()> {
+        // convert hashmap to vector for sort by index
+        let mut sorted_vec: Vec<_> = self.current_splits.clone().into_iter().collect();
+        sorted_vec.sort_by_key(|(index, _split)| *index);
         // create file
         let mut file = File::create(file_path)?;
-        let json_str = serde_json::to_string(&self)?;
+        let json_str = serde_json::to_string_pretty(&sorted_vec)?;
         // convert struct to json string,then push it to created file
         file.write_all(json_str.as_bytes())?;
         Ok(())
@@ -92,14 +98,12 @@ mod generator_tests {
         for i in 0..10 {
             let image = i.to_string();
             let val = i as f64;
+            let name = i.to_string();
             let trigger_loc = Location::new(val, val, val, val).unwrap();
             let score_loc = Location::new(val, val, val, val).unwrap();
-            gen.add_split(image.as_str(), trigger_loc, score_loc);
+            gen.add_split(&name, image.as_str(), trigger_loc, score_loc);
         }
 
-        for i in &*gen {
-            println!("{:?}", i);
-        }
         let j = serde_json::to_string(&gen).unwrap();
         println!("{:?}", j);
     }
@@ -110,12 +114,10 @@ mod generator_tests {
         for i in 0..10 {
             let image = i.to_string();
             let val = i as f64;
+            let name = i.to_string();
             let trigger_loc = Location::new(val, val, val, val).unwrap();
             let score_loc = Location::new(val, val, val, val).unwrap();
-            gen.add_split(image.as_str(), trigger_loc, score_loc);
-        }
-        for i in &*gen {
-            println!("{:?}", i);
+            gen.add_split(&name, image.as_str(), trigger_loc, score_loc);
         }
         gen.save("test.ssplt").unwrap();
     }
