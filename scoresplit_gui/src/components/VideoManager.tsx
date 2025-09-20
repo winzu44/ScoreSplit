@@ -1,4 +1,4 @@
-import { Button, HStack } from "@chakra-ui/react";
+import { Button, HStack, Text, Input } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { Provider } from "./ui/provider";
 import { Slider } from "@chakra-ui/react";
@@ -11,24 +11,46 @@ import "react-image-crop/dist/ReactCrop.css";
 const IMAGE_WIDTH = 1280;
 const IMAGE_HEIGHT = 720;
 
+// type for create Splits
+type Split = {
+  image: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
 const VideoManager = () => {
   const [crop, setCrop] = useState<Crop>({
     unit: "%",
-    x: 25,
-    y: 25,
-    width: 50,
-    height: 50,
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
   });
   const [image, setImage] = useState("");
+  const [score, setScore] = useState<Split>({
+    image: "",
+    x: 0.0,
+    y: 0.0,
+    width: 0.0,
+    height: 0.0,
+  });
+  const [trigger, setTrigger] = useState<Split>({
+    image: "",
+    x: 0.0,
+    y: 0.0,
+    width: 0.0,
+    height: 0.0,
+  });
+
+  const [detectedscore, setDetectedscore] = useState(0);
   const [seekpos, setSeekpos] = useState([0.0]);
+  const [splitname, setSplitname] = useState("");
+
+  useEffect(() => { }, [crop]);
 
   useEffect(() => {
-    console.log(crop);
-  }, [crop]);
-
-  useEffect(() => {
-    console.log(seekpos);
-
     // invoke("seek_video", { seekPos: seekpos[0] })
     //   .then(() => console.log("ok"))
     //   .catch(() => console.log("err"));
@@ -42,7 +64,6 @@ const VideoManager = () => {
 
   /// function for mouse wheel call back (for seek video)
   const wheelCallback = (e: React.WheelEvent<HTMLDivElement>) => {
-    console.log(e.deltaY);
     // when wheel down
     let change_value = 0.0;
     if (e.deltaY > 0) {
@@ -104,58 +125,111 @@ const VideoManager = () => {
         </VStack>
 
         <VStack>
-          <Button
-            colorPalette={"cyan"}
-            onClick={() =>
-              invoke("seek_video", { seekPos: seekpos[0] })
-                .then(() => console.log("ok"))
-                .catch(() => console.log("err"))
-            }
-          >
-            Seek video
-          </Button>
-          <Button
-            colorPalette={"cyan"}
-            onClick={() =>
-              invoke("get_frame")
-                .then((frame) => {
-                  const base64_str = "data:image/png;base64," + frame;
-                  setImage(base64_str);
+          <HStack>
+            <Button
+              colorPalette={"cyan"}
+              onClick={() => {
+                const x = crop.x / (IMAGE_WIDTH / 100.0);
+                const y = crop.y / (IMAGE_HEIGHT / 100.0);
+                const width = crop.width / (IMAGE_WIDTH / 100.0);
+                const height = crop.height / (IMAGE_HEIGHT / 100.0);
+                // call crop_frame
+                invoke("crop_frame", { x, y, width, height })
+                  .then((frame) => {
+                    // crop location of score, then set the image
+                    const base64_str = "data:image/png;base64," + frame;
+                    const score: Split = {
+                      image: base64_str,
+                      x,
+                      y,
+                      width,
+                      height,
+                    };
+                    setScore(score);
+                  })
+                  .catch(() => console.log("err"));
+              }}
+            >
+              Add Score Image
+            </Button>
+            <img src={score.image} width={200} height={200} />
+          </HStack>
+          <HStack>
+            <Button
+              colorPalette={"cyan"}
+              onClick={() =>
+                invoke("detect_score")
+                  .then((score: any) => {
+                    setDetectedscore(score);
+                  })
+                  .catch(() => console.log("err on detecting score"))
+              }
+            >
+              Test Detect
+            </Button>
+            <Text>{detectedscore}</Text>
+          </HStack>
+          <HStack>
+            <Button
+              colorPalette={"cyan"}
+              onClick={() => {
+                const x = crop.x / (IMAGE_WIDTH / 100.0);
+                const y = crop.y / (IMAGE_HEIGHT / 100.0);
+                const width = crop.width / (IMAGE_WIDTH / 100.0);
+                const height = crop.height / (IMAGE_HEIGHT / 100.0);
+                // call crop_frame
+                invoke("crop_frame", { x, y, width, height })
+                  .then((frame) => {
+                    // crop location of score, then set the image
+                    const base64_str = "data:image/png;base64," + frame;
+                    const trigger: Split = {
+                      image: base64_str,
+                      x,
+                      y,
+                      width,
+                      height,
+                    };
+                    setTrigger(trigger);
+                  })
+                  .catch(() => console.log("err"));
+              }}
+            >
+              Add Trigger Image
+            </Button>
+            <img src={trigger.image} width={200} height={200} />
+          </HStack>
+          <HStack>
+            <Button
+              colorPalette={"cyan"}
+              onClick={() =>
+                invoke("add_split", {
+                  splitScore: score,
+                  splitTrigger: trigger,
+                  name: splitname,
                 })
-                .catch(() => console.log("err"))
-            }
-          >
-            Get frame
-          </Button>
-          <Button
-            colorPalette={"cyan"}
-            onClick={() =>
-              invoke("crop_frame", {
-                x: crop.x / (IMAGE_WIDTH / 100.0),
-                y: crop.y / (IMAGE_HEIGHT / 100.0),
-                width: crop.width / (IMAGE_WIDTH / 100.0),
-                height: crop.height / (IMAGE_HEIGHT / 100.0),
-              })
-                .then((frame) => {
-                  console.log(frame);
-                })
-                .catch(() => console.log("err"))
-            }
-          >
-            Crop frame
-          </Button>
-          <Button
-            colorPalette={"cyan"}
-            onClick={() =>
-              invoke("detect_score")
-                .then((score) => {
-                  console.log(score);
-                })
-                .catch(() => console.log("err on detecting score"))
-            }
-          >
-            Detect
-          </Button>
+                  .then((score: any) => { })
+                  .catch((val) => console.log(val))
+              }
+            >
+              Add split
+            </Button>
+            <Input
+              value={splitname}
+              onChange={(e) => {
+                setSplitname(e.target.value);
+              }}
+            ></Input>
+            <Button
+              colorPalette={"cyan"}
+              onClick={() =>
+                invoke("save_splits")
+                  .then((score: any) => { })
+                  .catch((val) => console.log(val))
+              }
+            >
+              Save splits
+            </Button>
+          </HStack>
         </VStack>
       </HStack>
     </Provider>
