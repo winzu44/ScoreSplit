@@ -8,6 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ReactCrop, type Crop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 
+import { useNavigate } from "react-router-dom";
 const IMAGE_WIDTH = 1280;
 const IMAGE_HEIGHT = 720;
 
@@ -77,6 +78,10 @@ const VideoManager = () => {
       return val;
     });
   };
+  const navigate = useNavigate();
+  const GoToHome = () => {
+    navigate("/");
+  };
   return (
     <Provider>
       <HStack>
@@ -122,6 +127,7 @@ const VideoManager = () => {
           >
             Open video
           </Button>
+          <Button onClick={GoToHome}>Back to Home</Button>
         </VStack>
 
         <VStack>
