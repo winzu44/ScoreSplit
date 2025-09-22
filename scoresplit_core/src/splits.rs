@@ -66,12 +66,9 @@ impl Splits {
     /// export current .ssplt file
     /// * - file_path(&str) : .ssplt file path
     pub fn save(&mut self, file_path: &str) -> Result<()> {
-        // convert hashmap to vector for sort by index
-        let mut sorted_vec: Vec<_> = self.current_splits.clone().into_iter().collect();
-        sorted_vec.sort_by_key(|(index, _split)| *index);
         // create file
         let mut file = File::create(file_path)?;
-        let json_str = serde_json::to_string_pretty(&sorted_vec)?;
+        let json_str = serde_json::to_string_pretty(&self.current_splits)?;
         // convert struct to json string,then push it to created file
         file.write_all(json_str.as_bytes())?;
         Ok(())
@@ -82,7 +79,8 @@ impl Splits {
     pub fn load(file_path: &str) -> Result<Self> {
         // load ssplt file
         let res = fs::read_to_string(file_path)?;
-        let splits: Splits = serde_json::from_str(res.as_str())?;
+        let current_splits: HashMap<usize, Split> = serde_json::from_str(&res)?;
+        let splits = Splits { current_splits };
         Ok(splits)
     }
 }
@@ -120,5 +118,14 @@ mod generator_tests {
             gen.add_split(&name, image.as_str(), trigger_loc, score_loc);
         }
         gen.save("test.ssplt").unwrap();
+    }
+
+    #[test]
+    fn test_load() {
+        let ssplt_file = "test.ssplt";
+        let splits = Splits::load(ssplt_file).unwrap();
+        for i in splits.current_splits {
+            println!("{:?}", i);
+        }
     }
 }
