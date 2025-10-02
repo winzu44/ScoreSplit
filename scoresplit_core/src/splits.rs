@@ -27,14 +27,22 @@ pub struct Split {
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct Splits {
+    pub frame_rate: f64,
+    pub res_x: u32,
+    pub res_y: u32,
     pub current_splits: HashMap<usize, Split>,
 }
 
 impl Splits {
     /// create new .ssplt generator
-    pub fn new() -> Self {
+    pub fn new(frame_rate: f64, res_x: u32, res_y: u32) -> Self {
         let current_splits = HashMap::new();
-        Self { current_splits }
+        Self {
+            frame_rate,
+            res_x,
+            res_y,
+            current_splits,
+        }
     }
     /// add new split to current splites
     /// * - name(&str) : name of split (e.g. stage 1)
@@ -68,7 +76,7 @@ impl Splits {
     pub fn save(&mut self, file_path: &str) -> Result<()> {
         // create file
         let mut file = File::create(file_path)?;
-        let json_str = serde_json::to_string_pretty(&self.current_splits)?;
+        let json_str = serde_json::to_string_pretty(&self)?;
         // convert struct to json string,then push it to created file
         file.write_all(json_str.as_bytes())?;
         Ok(())
@@ -79,8 +87,9 @@ impl Splits {
     pub fn load(file_path: &str) -> Result<Self> {
         // load ssplt file
         let res = fs::read_to_string(file_path)?;
-        let current_splits: HashMap<usize, Split> = serde_json::from_str(&res)?;
-        let splits = Splits { current_splits };
+
+        let splits: Splits = serde_json::from_str(&res)?;
+        println!("Splits : {:?}", splits);
         Ok(splits)
     }
 }
@@ -92,7 +101,10 @@ mod generator_tests {
     use super::Splits;
     #[test]
     fn test_gen() {
-        let mut gen = Splits::new();
+        let frame_rate = 60.0;
+        let res_x = 1980;
+        let res_y = 1080;
+        let mut gen = Splits::new(frame_rate, res_x, res_y);
         for i in 0..10 {
             let image = i.to_string();
             let val = i as f64;
@@ -107,7 +119,10 @@ mod generator_tests {
     }
     #[test]
     fn test_save() {
-        let mut gen = Splits::new();
+        let frame_rate = 60.0;
+        let res_x = 1980;
+        let res_y = 1080;
+        let mut gen = Splits::new(frame_rate, res_x, res_y);
         // add 10 splits
         for i in 0..10 {
             let image = i.to_string();
