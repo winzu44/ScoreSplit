@@ -1,3 +1,5 @@
+// // @ts-nocheck
+
 import { Button, HStack, Text, Input } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { Provider } from "./ui/provider";
@@ -7,6 +9,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { BrowserRouter as Router, Routes, Route, Link } from "react-router-dom";
 import SplitDetector from "./SplitDetector";
 import { useNavigate } from "react-router-dom";
+import { Window } from "@tauri-apps/api/window";
+import { Webview } from "@tauri-apps/api/webview";
+import SplitViewer from "./SplitViewer";
+
 const Home = () => {
   const navigate = useNavigate();
   const GoToCreate = () => {
@@ -22,6 +28,7 @@ const Home = () => {
         <Button onClick={GoToCreate}>Create</Button>
         <Button onClick={GoToDetect}>Detect</Button>
       </VStack>
+      <SplitViewer />
 
       {/* <Router> */}
       {/*   <nav> */}

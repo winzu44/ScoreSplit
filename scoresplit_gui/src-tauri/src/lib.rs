@@ -1,10 +1,12 @@
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
-mod split_manager;
+mod split_creator;
+mod split_player;
 mod video_manager;
-use split_manager::SplitManager;
-use split_manager::{add_split, save_splits};
-use video_manager::{crop_frame, detect_score, get_frame, open_video, seek_video};
+use split_creator::SplitManager;
+use split_creator::{add_split, save_splits, set_properties};
+use split_player::{json_test, video_test};
+use video_manager::{crop_frame, detect_score, get_frame, open_video, seek_video, get_properties};
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -16,16 +18,20 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_video,
             seek_video,
+            get_properties,
             get_frame,
             crop_frame,
             detect_score,
             add_split,
-            save_splits
+            save_splits,
+            set_properties,
+            video_test,
+            json_test,
         ])
         .setup(|app| {
             // create SplitManager after launch app
-            let split_manager = SplitManager::new();
-            app.manage(Mutex::new(split_manager));
+            let split_creator = SplitManager::new();
+            app.manage(Mutex::new(split_creator));
             Ok(())
         })
         .run(tauri::generate_context!())

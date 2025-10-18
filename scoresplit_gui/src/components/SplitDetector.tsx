@@ -1,3 +1,5 @@
+// // @ts-nocheck
+
 import { Button, HStack, Text, Input } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { Provider } from "./ui/provider";
@@ -15,6 +17,13 @@ const SplitDetector = () => {
   return (
     <Provider>
       <text>hoge</text>
+      <Button
+        onClick={() => {
+          invoke("video_test");
+        }}
+      >
+        test
+      </Button>
       <Button onClick={GoToHome}>Back to Home</Button>
     </Provider>
     // <Button colorPalette={"cyan"} >

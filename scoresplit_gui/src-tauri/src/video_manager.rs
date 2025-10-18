@@ -2,21 +2,30 @@ use anyhow::{bail, Result};
 
 use opencv::core::{Mat, MatTraitConst, Rect, ToInputArray, Vector, VectorToVec};
 use opencv::imgcodecs::{imdecode, imencode_def, IMREAD_GRAYSCALE};
-use opencv::videoio::VideoCapture;
-use opencv::videoio::VideoCaptureTrait;
 use opencv::videoio::VideoCaptureTraitConst;
 use opencv::videoio::CAP_ANY;
 use opencv::videoio::CAP_PROP_FRAME_COUNT;
+use opencv::videoio::CAP_PROP_FRAME_HEIGHT;
 use opencv::videoio::CAP_PROP_POS_FRAMES;
+use opencv::videoio::{VideoCapture, CAP_PROP_FPS};
+use opencv::videoio::{VideoCaptureTrait, CAP_PROP_FRAME_WIDTH};
 use scoresplit_core::detector::Detector;
 use scoresplit_core::location::Location;
 use scoresplit_core::video_frame_editor::mat_to_base64;
 use scoresplit_core::video_frame_editor::*;
+use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 use std::time;
 use tauri::AppHandle;
 use tauri::{Builder, Manager};
 use tauri_plugin_dialog::DialogExt;
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct VideoProperties {
+    pub frame_rate: f64,
+    pub res_x: u32,
+    pub res_y: u32,
+}
 /// VideoManager handles video from file, using opencv
 pub struct VideoManager {
     pub cap: Arc<Mutex<VideoCapture>>,
@@ -55,6 +64,20 @@ impl VideoManager {
             detector,
         };
         Ok(mgr)
+    }
+
+    /// update current VideoManager object from file name
+    pub fn update(&mut self, file_path: &str) -> Result<()> {
+        let cap = VideoCapture::from_file(file_path, CAP_ANY)?;
+        // check cap is readable
+        if let Ok(false) = cap.is_opened() {
+            bail!("Couldn't open file");
+        }
+        self.max_frame_count = cap.get(CAP_PROP_FRAME_COUNT)?;
+        self.cap = Arc::new(Mutex::new(cap));
+        self.current_frame = Mat::default();
+        self.current_cropped_frame = Mat::default();
+        Ok(())
     }
 
     /// seek video
@@ -106,6 +129,21 @@ impl VideoManager {
             .get_score(self.current_cropped_frame.clone())?;
         Ok(score)
     }
+    pub fn get_properties(&mut self) -> Result<VideoProperties> {
+        if let Ok(cap) = self.cap.lock() {
+            let frame_rate = cap.get(CAP_PROP_FPS)?;
+            let res_x = cap.get(CAP_PROP_FRAME_WIDTH)? as u32;
+            let res_y = cap.get(CAP_PROP_FRAME_HEIGHT)? as u32;
+            let video_properties = VideoProperties {
+                frame_rate,
+                res_x,
+                res_y,
+            };
+            Ok(video_properties)
+        } else {
+            bail!("Failed to get video capture object");
+        }
+    }
 }
 
 /// open video selected by filedialog, then create VideoManager
@@ -115,9 +153,15 @@ pub async fn open_video(app_handle: AppHandle) -> Result<(), String> {
     // open file dialog, then create and manager VideoManager object
     if let Some(file) = app_handle.dialog().file().blocking_pick_file() {
         let video_manager = VideoManager::new(&file.to_string()).map_err(|err| err.to_string())?;
-        app_handle.manage(Mutex::new(video_manager));
+        // update Video if VideoManager has already managed
+        if !app_handle.manage(Mutex::new(video_manager)) {
+            if let Ok(mut video_manager) = app_handle.state::<Mutex<VideoManager>>().lock() {
+                video_manager
+                    .update(&file.to_string())
+                    .map_err(|err| err.to_string())?;
+            }
+        }
     }
-
     Ok(())
 }
 
@@ -178,6 +222,18 @@ pub fn detect_score(app_handle: AppHandle) -> Result<i32, String> {
             .map_err(|err| err.to_string())?;
     }
     Ok(res)
+}
+
+#[tauri::command]
+pub fn get_properties(app_handle: AppHandle) -> Result<VideoProperties, String> {
+    let state = app_handle.state::<Mutex<VideoManager>>();
+    if let Ok(mut video_manager) = state.lock() {
+        let res = video_manager
+            .get_properties()
+            .map_err(|err| err.to_string())?;
+        return Ok(res);
+    }
+    Err("Failed to get video properties".to_string())
 }
 
 #[cfg(test)]

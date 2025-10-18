@@ -53,7 +53,7 @@ impl Detector {
 
         min_max_loc(&result, None, Some(&mut res), None, None, &mask)?;
         println!("{:?}", res);
-        if res > threshold {
+        if res > threshold && res < 1.0 {
             return Ok(true);
         }
 

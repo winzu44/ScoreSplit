@@ -23,8 +23,21 @@ pub struct SplitManager {
 impl SplitManager {
     /// create new SplitManager
     pub fn new() -> Self {
-        let splits = Splits::new();
+        // default properties are 0, need to re-set it
+        let frame_rate = 0.0;
+        let res_x = 0;
+        let res_y = 0;
+        let splits = Splits::new(frame_rate, res_x, res_y);
         SplitManager { splits }
+    }
+    /// set properties of ssplt
+    /// * - frame_rate(f64) : frame rate of video
+    /// * - res_x(u32) : resolution of x (width)
+    /// * - res_y(u32) : resolution of y (height)
+    pub fn set_properties(&mut self, frame_rate: f64, res_x: u32, res_y: u32) {
+        self.splits.frame_rate = frame_rate;
+        self.splits.res_x = res_x;
+        self.splits.res_y = res_y;
     }
 
     /// add split to current Splits
@@ -44,6 +57,19 @@ impl SplitManager {
         self.splits.save(file_path)?;
         Ok(())
     }
+}
+#[tauri::command]
+pub fn set_properties(
+    app_handle: AppHandle,
+    frame_rate: f64,
+    res_x: u32,
+    res_y: u32,
+) -> Result<(), String> {
+    let state = app_handle.state::<Mutex<SplitManager>>();
+    if let Ok(mut split_manager) = state.lock() {
+        split_manager.set_properties(frame_rate, res_x, res_y);
+    }
+    Ok(())
 }
 
 #[tauri::command]
